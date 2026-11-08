@@ -35,7 +35,11 @@ async function bootstrap() {
     .setVersion('1.0')
     .addCookieAuth('partitionSessionId')
     .build();
-  const swaggerDocument = SwaggerModule.createDocument(app, swaggerConfig);
+  // operationId = имя метода контроллера (getPartitionSystems, likePartitionSystem, ...):
+  // по нему кодогенерация фронтенда (swagger-typescript-api) называет методы api.partitions.*
+  const swaggerDocument = SwaggerModule.createDocument(app, swaggerConfig, {
+    operationIdFactory: (_controllerKey: string, methodKey: string) => methodKey,
+  });
   SwaggerModule.setup('api', app, swaggerDocument);
 
   const port = process.env.PORT ?? 3000;
