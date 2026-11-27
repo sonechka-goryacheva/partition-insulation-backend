@@ -20,6 +20,9 @@ export type PartitionStatus = (typeof PARTITION_STATUSES)[number];
   unique: true,
   where: `"partition_status" = 'draft'`,
 })
+// Индекс фильтра каталога по индексу изоляции Rw. Для показа плана запроса
+// его снимают и создают скриптом scripts/partition-rw-index.sql
+@Index('idx_partition_sound_rw', ['soundIndexRw'])
 export class PartitionSystemEntity {
   @PrimaryGeneratedColumn({ name: 'partition_system_id' })
   partitionSystemId: number;

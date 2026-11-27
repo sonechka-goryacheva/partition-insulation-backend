@@ -33,6 +33,7 @@ Node.js 24, npm, Docker Desktop (PostgreSQL, Redis, MinIO и Adminer запус�
 docker compose up -d   # PostgreSQL :5432, Adminer :8081, MinIO :9000 (консоль :9001), Redis :6379
 npm install
 npm run migrate        # только для пустой БД: схема, пользователь engineer, справочник характеристик
+npm run seed:partitions  # 100000 опубликованных конструкций для пагинации и плана запроса
 npm run start:dev      # http://localhost:8080/api — Swagger
 ```
 
@@ -99,7 +100,7 @@ npm run start:dev      # http://localhost:8080/api — Swagger
 
 | Метод | Адрес | operationId | Доступ | Назначение |
 |---|---|---|---|---|
-| GET | `/api/partitions?rwFrom=&rwTo=` | `getPartitionSystems` | гость | список опубликованных с фильтром по Rw |
+| GET | `/api/partitions?rwFrom=&rwTo=&page=&limit=` | `getPartitionSystems` | гость | страница опубликованных с фильтром по Rw |
 | GET | `/api/partitions/attributes` | `getPartitionAttributes` | гость | справочник характеристик |
 | GET | `/api/partitions/feed` | `getPartitionFeedFirst` | гость | лента: первая опубликованная |
 | GET | `/api/partitions/feed/:partitionSystemId?next=true` | `getPartitionFeed` | гость | лента: конструкция по id или следующая после неё |
@@ -111,7 +112,9 @@ npm run start:dev      # http://localhost:8080/api — Swagger
 
 ### GET `/api/partitions`
 
-Список опубликованных конструкций, отсортированный по id. Параметры (необязательные): `rwFrom`, `rwTo` — целые числа от 0 до 100, границы включительно. Фильтрация выполняется в БД.
+Страница опубликованных конструкций, отсортированная по id. Параметры (необязательные): `rwFrom`, `rwTo` — целые числа от 0 до 100, границы включительно; `page` — номер страницы с 1 (по умолчанию 1); `limit` — размер страницы от 1 до 100 (по умолчанию 10). Фильтрация и срез страницы выполняются в БД. Ответ: `total`, `page`, `limit`, `data`.
+
+План фильтра по Rw смотрят в `scripts/partition-rw-index.sql`. Запрос — опубликованные конструкции с `sound_index_rw = 52`, без `LIMIT`: страница с сортировкой по id читается по первичному ключу, и индекс по Rw на ней не виден. Без индекса план — `Seq Scan`, с `idx_partition_sound_rw` — `Bitmap Index Scan`. Индекс описан на сущности `partition_system`. Для снимков его снимают и создают тем же скриптом, в конце скрипт возвращает индекс на место. Наполнение: `npm run seed:partitions` добавляет 100000 конструкций.
 
 ### GET `/api/partitions/feed` и `/api/partitions/feed/:partitionSystemId`
 

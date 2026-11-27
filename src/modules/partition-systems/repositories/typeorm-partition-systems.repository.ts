@@ -10,8 +10,13 @@ export class TypeORMPartitionSystemsRepository {
     private readonly repository: Repository<PartitionSystemEntity>,
   ) {}
 
-  // Опубликованные конструкции с фильтром по диапазону Rw на стороне БД
-  async findPublished(rwFrom?: number, rwTo?: number): Promise<PartitionSystemEntity[]> {
+  // Опубликованные конструкции с фильтром по диапазону Rw и страницей (limit/offset)
+  async findPublished(
+    rwFrom: number | undefined,
+    rwTo: number | undefined,
+    limit: number,
+    offset: number,
+  ): Promise<{ items: PartitionSystemEntity[]; total: number }> {
     const query = this.repository
       .createQueryBuilder('partitionSystem')
       .where('partitionSystem.partitionStatus = :status', { status: 'published' });
@@ -23,7 +28,14 @@ export class TypeORMPartitionSystemsRepository {
       query.andWhere('partitionSystem.soundIndexRw <= :rwTo', { rwTo });
     }
 
-    return query.orderBy('partitionSystem.partitionSystemId', 'ASC').getMany();
+    const total = await query.clone().getCount();
+    const items = await query
+      .orderBy('partitionSystem.partitionSystemId', 'ASC')
+      .skip(offset)
+      .take(limit)
+      .getMany();
+
+    return { items, total };
   }
 
   async findPublishedById(partitionSystemId: number): Promise<PartitionSystemEntity | null> {

@@ -8,6 +8,7 @@ import { TypeORMPartitionAttributesRepository } from '../repositories/typeorm-pa
 import { PartitionAttributeResponseDto, PartitionSystemAttributeDto } from '../dto/partition-attribute-response.dto';
 import { PartitionMinioService } from './partition-minio.service';
 import { PartitionSystemFiltersDto } from '../dto/partition-system-filters.dto';
+import { PartitionSystemPageDto } from '../dto/partition-system-page.dto';
 import { PartitionSystemResponseDto } from '../dto/partition-system-response.dto';
 import { CreatePartitionSystemDto } from '../dto/create-partition-system.dto';
 import { PublishPartitionSystemDto } from '../dto/publish-partition-system.dto';
@@ -41,17 +42,27 @@ export class PartitionSystemsService {
     }));
   }
 
-  // Список опубликованных конструкций с фильтром по диапазону Rw
+  // Список опубликованных конструкций с фильтром по диапазону Rw и пагинацией.
   // partitionCurrentUser = null — гость: признаки partitionIsLiked и partitionIsMine равны 0
   async findPublished(
     filters: PartitionSystemFiltersDto,
     partitionCurrentUser: PartitionCurrentUser | null,
-  ): Promise<PartitionSystemResponseDto[]> {
-    const partitionSystems = await this.partitionSystemsRepository.findPublished(
+  ): Promise<PartitionSystemPageDto> {
+    const limit = filters.limit ?? 10;
+    const page = filters.page ?? 1;
+    const { items, total } = await this.partitionSystemsRepository.findPublished(
       filters.rwFrom,
       filters.rwTo,
+      limit,
+      (page - 1) * limit,
     );
-    return this.toResponseDtos(partitionSystems, partitionCurrentUser?.partitionUserId ?? null);
+
+    return {
+      total,
+      page,
+      limit,
+      data: await this.toResponseDtos(items, partitionCurrentUser?.partitionUserId ?? null),
+    };
   }
 
   // Лента: без id — первая опубликованная; с id — эта конструкция;

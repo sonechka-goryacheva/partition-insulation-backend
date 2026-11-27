@@ -19,4 +19,19 @@ export class PartitionSystemFiltersDto {
   @Min(0)
   @Max(100)
   rwTo?: number;
+
+  @ApiPropertyOptional({ description: 'Номер страницы, с 1', minimum: 1, default: 1, example: 1 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page?: number;
+
+  @ApiPropertyOptional({ description: 'Сколько конструкций на странице', minimum: 1, maximum: 100, default: 10, example: 10 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  limit?: number;
 }

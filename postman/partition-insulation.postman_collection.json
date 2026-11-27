@@ -21,7 +21,7 @@
         "method": "GET",
         "header": [],
         "url": {
-          "raw": "{{baseUrl}}/partitions?rwFrom=45&rwTo=60",
+          "raw": "{{baseUrl}}/partitions?rwFrom=45&rwTo=60&page=1&limit=10",
           "host": [
             "{{baseUrl}}"
           ],
@@ -36,6 +36,14 @@
             {
               "key": "rwTo",
               "value": "60"
+            },
+            {
+              "key": "page",
+              "value": "1"
+            },
+            {
+              "key": "limit",
+              "value": "10"
             }
           ]
         }

@@ -33,6 +33,7 @@ import { PartitionSessionUser } from '../../../common/current-user';
 import type { PartitionCurrentUser } from '../../../common/current-user';
 import { PartitionSystemFiltersDto } from '../dto/partition-system-filters.dto';
 import { PartitionFeedQueryDto } from '../dto/partition-feed-query.dto';
+import { PartitionSystemPageDto } from '../dto/partition-system-page.dto';
 import { PartitionSystemResponseDto } from '../dto/partition-system-response.dto';
 import { CreatePartitionSystemDto } from '../dto/create-partition-system.dto';
 import { PublishPartitionSystemDto } from '../dto/publish-partition-system.dto';
@@ -46,16 +47,16 @@ import { PartitionAttributeResponseDto } from '../dto/partition-attribute-respon
 export class PartitionSystemsController {
   constructor(private readonly partitionSystemsService: PartitionSystemsService) {}
 
-  // GET /api/partitions?rwFrom=45&rwTo=60 — список опубликованных с фильтром
+  // GET /api/partitions?rwFrom=45&rwTo=60&page=1&limit=10 — страница опубликованных
   @Get()
   @UseGuards(PartitionOptionalSessionGuard)
-  @ApiOperation({ summary: 'Список опубликованных конструкций с фильтром по Rw (доступно гостю)' })
-  @ApiResponse({ status: 200, description: 'Список конструкций', type: [PartitionSystemResponseDto] })
-  @ApiResponse({ status: 400, description: 'Неверный формат фильтра' })
+  @ApiOperation({ summary: 'Страница опубликованных конструкций с фильтром по Rw (доступно гостю)' })
+  @ApiResponse({ status: 200, description: 'Страница конструкций', type: PartitionSystemPageDto })
+  @ApiResponse({ status: 400, description: 'Неверный формат фильтра или страницы' })
   async getPartitionSystems(
     @Query() filters: PartitionSystemFiltersDto,
     @PartitionSessionUser() partitionCurrentUser: PartitionCurrentUser | null,
-  ): Promise<PartitionSystemResponseDto[]> {
+  ): Promise<PartitionSystemPageDto> {
     return this.partitionSystemsService.findPublished(filters, partitionCurrentUser);
   }
 
