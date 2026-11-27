@@ -230,6 +230,7 @@ export class PartitionSystemsService {
       partitionDraft.partitionSystemId,
       {
         partitionDescription: publishDto.partitionDescription,
+        partitionAcousticSummary: publishDto.partitionAcousticSummary,
         partitionThicknessMm: publishDto.partitionThicknessMm,
         soundIndexRw: publishDto.soundIndexRw,
         partitionStatus: 'published',
@@ -335,6 +336,7 @@ export class PartitionSystemsService {
           partitionSystemId: partitionSystem.partitionSystemId,
           partitionName: partitionSystem.partitionName,
           partitionDescription: partitionSystem.partitionDescription,
+          partitionAcousticSummary: partitionSystem.partitionAcousticSummary,
           partitionThicknessMm: partitionSystem.partitionThicknessMm,
           soundIndexRw: partitionSystem.soundIndexRw,
           partitionPhotoUrl,

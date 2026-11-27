@@ -61,6 +61,7 @@ async function run() {
     INSERT INTO partition_system (
       partition_name,
       partition_description,
+      partition_acoustic_summary,
       partition_status,
       partition_photo_key,
       partition_video_key,
@@ -76,6 +77,8 @@ async function run() {
       $1 || n,
       'Каркасная перегородка из гипсокартона, индекс изоляции воздушного шума Rw '
         || (30 + (n % 41)) || ' дБ, толщина ' || (75 + (n % 5) * 25) || ' мм.',
+      'Gypsum board partition on a metal stud, Rw '
+        || (30 + (n % 41)) || ' dB, thickness ' || (75 + (n % 5) * 25) || ' mm.',
       'published',
       'partition-photo-default.svg',
       'partition-video-default.mp4',

@@ -33,6 +33,10 @@ export class PartitionSystemEntity {
   @Column({ name: 'partition_description', type: 'varchar', length: 500, nullable: true, default: null })
   partitionDescription: string | null;
 
+  // Краткое описание на английском для поиска по фото. В интерфейсе остаётся русское описание.
+  @Column({ name: 'partition_acoustic_summary', type: 'varchar', length: 100, nullable: true, default: null })
+  partitionAcousticSummary: string | null;
+
   // Статус хранится только в БД, клиенту не передаётся
   @Exclude()
   @Column({ name: 'partition_status', type: 'varchar', length: 20 })

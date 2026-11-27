@@ -1,4 +1,4 @@
-import { ArrayMaxSize, IsArray, IsInt, IsNotEmpty, IsOptional, IsString, Max, MaxLength, Min, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsInt, IsNotEmpty, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
 import { Transform, Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { PartitionAttributeValueDto } from './partition-attribute-value.dto';
@@ -12,6 +12,19 @@ export class PublishPartitionSystemDto {
   @IsNotEmpty()
   @MaxLength(500)
   partitionDescription: string;
+
+  @ApiProperty({
+    description: 'Краткое описание на английском для поиска по фото',
+    minLength: 50,
+    maxLength: 100,
+    example: 'Gypsum board partition on a metal stud, Rw 52 dB, thickness 200 mm.',
+  })
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @MinLength(50)
+  @MaxLength(100)
+  @Matches(/^[\x20-\x7E]+$/, { message: 'partitionAcousticSummary must be English text' })
+  partitionAcousticSummary: string;
 
   // Толщина перегородки, мм
   @ApiProperty({ description: 'Толщина перегородки, мм', minimum: 1, maximum: 1000, example: 200 })

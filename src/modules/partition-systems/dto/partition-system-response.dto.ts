@@ -13,6 +13,9 @@ export class PartitionSystemResponseDto {
   @ApiProperty({ type: String, nullable: true, description: 'null до публикации', example: 'Газобетонные блоки D600 с двусторонней штукатуркой' })
   partitionDescription: string | null;
 
+  @ApiProperty({ type: String, nullable: true, description: 'Краткое описание на английском, 50–100 символов; null до публикации', example: 'Gypsum board partition on a metal stud, Rw 52 dB, thickness 200 mm.' })
+  partitionAcousticSummary: string | null;
+
   @ApiProperty({ type: Number, nullable: true, description: 'Толщина, мм; null до публикации', example: 200 })
   partitionThicknessMm: number | null;
 
