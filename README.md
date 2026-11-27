@@ -153,6 +153,10 @@ npm run start:dev      # http://localhost:8080/api — Swagger
 
 Тело JSON: `{ "partitionLike": 1 }` — поставить лайк, `{ "partitionLike": 0 }` — снять. Ответ — конструкция с обновлёнными `partitionLikesCount` и `partitionIsLiked`.
 
+### PUT `/api/partitions/:partitionSystemId/orientation`
+
+Запись углов 3D-модели. Вызывает асинхронный сервис, сессия пользователя не нужна. Тело: `partitionAsyncToken` (ключ `soundrw8`), `partitionYawDeg` (0–359), `partitionPitchDeg` (−45–45). Неверный ключ — 401. Лента с `?next=true` сама вызывает `POST http://localhost:8000/api/partition-orientation` и не ждёт расчёт: сервис присылает новые углы этим методом через 5–10 секунд.
+
 ## Домен пользователей: `/api/partition-users`
 
 | Метод | Адрес | operationId | Назначение |
@@ -178,7 +182,7 @@ npm run start:dev      # http://localhost:8080/api — Swagger
 | Таблица | Назначение | Основные столбцы |
 |---|---|---|
 | `partition_user` | пользователи | `partition_user_id`, `partition_user_login` (UNIQUE), `partition_user_name`, `partition_user_password` (хеш bcrypt) |
-| `partition_system` | конструкции (услуги) | `partition_system_id`, `partition_name`, `partition_description`, `partition_status`, `partition_photo_key`, `partition_video_key`, `partition_thickness_mm`, `sound_index_rw`, `partition_created_at`, `partition_formed_at`, `partition_creator_id` → `partition_user` |
+| `partition_system` | конструкции (услуги) | `partition_system_id`, `partition_name`, `partition_description`, `partition_status`, `partition_photo_key`, `partition_video_key`, `partition_model_key`, `partition_yaw_deg`, `partition_pitch_deg`, `partition_thickness_mm`, `sound_index_rw`, `partition_created_at`, `partition_formed_at`, `partition_creator_id` → `partition_user` |
 | `partition_like` | лайки, м-м пользователь–конструкция | `partition_user_id` → `partition_user`, `partition_system_id` → `partition_system`, UNIQUE по паре |
 | `partition_attribute` | справочник характеристик | `partition_attribute_id`, `partition_attribute_name` (UNIQUE), `partition_attribute_unit` |
 | `partition_attribute_value` | значения характеристик конструкций | `partition_system_id` → `partition_system`, `partition_attribute_id` → `partition_attribute`, `partition_attribute_value`, UNIQUE по паре |

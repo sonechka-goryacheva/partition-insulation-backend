@@ -66,6 +66,8 @@ async function run() {
       partition_video_key,
       partition_thickness_mm,
       sound_index_rw,
+      partition_yaw_deg,
+      partition_pitch_deg,
       partition_created_at,
       partition_formed_at,
       partition_creator_id
@@ -79,6 +81,8 @@ async function run() {
       'partition-video-default.mp4',
       75 + (n % 5) * 25,
       30 + (n % 41),
+      (n * 17) % 360,
+      ((n * 3) % 91) - 45,
       NOW() - (n || ' minutes')::interval,
       NOW() - (n || ' minutes')::interval,
       1

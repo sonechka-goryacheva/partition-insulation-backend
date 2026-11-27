@@ -1,4 +1,6 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { randomInt } from 'crypto';
 import { QueryFailedError } from 'typeorm';
 import type { PartitionCurrentUser } from '../../../common/current-user';
 import { PartitionSystemEntity } from '../../../entities/partition-system.entity';
@@ -13,11 +15,13 @@ import { PartitionSystemResponseDto } from '../dto/partition-system-response.dto
 import { CreatePartitionSystemDto } from '../dto/create-partition-system.dto';
 import { PublishPartitionSystemDto } from '../dto/publish-partition-system.dto';
 import { PartitionLikeDto } from '../dto/partition-like.dto';
+import { ApplyPartitionOrientationDto } from '../dto/apply-partition-orientation.dto';
 
 // Файлы из формы создания черновика (FileFieldsInterceptor)
 export interface PartitionMediaFiles {
   partitionPhoto?: Express.Multer.File[];
   partitionVideo?: Express.Multer.File[];
+  partitionModel?: Express.Multer.File[];
 }
 
 // Код PostgreSQL для нарушения уникальности (второй черновик у пользователя)
@@ -25,11 +29,14 @@ const POSTGRES_UNIQUE_VIOLATION = '23505';
 
 @Injectable()
 export class PartitionSystemsService {
+  private readonly logger = new Logger(PartitionSystemsService.name);
+
   constructor(
     private readonly partitionSystemsRepository: TypeORMPartitionSystemsRepository,
     private readonly partitionLikesRepository: TypeORMPartitionLikesRepository,
     private readonly partitionAttributesRepository: TypeORMPartitionAttributesRepository,
     private readonly partitionMinioService: PartitionMinioService,
+    private readonly configService: ConfigService,
   ) {}
 
   // Справочник атрибутов для формы публикации
@@ -86,6 +93,10 @@ export class PartitionSystemsService {
     if (!partitionSystem) {
       throw new NotFoundException();
     }
+    // Лента с ?next=true запускает отложенный пересчёт углов. Ответ ленты не ждёт расчёт.
+    if (next) {
+      this.requestPartitionOrientation(partitionSystem);
+    }
     return this.toResponseDto(partitionSystem, partitionCurrentUser?.partitionUserId ?? null);
   }
 
@@ -100,8 +111,31 @@ export class PartitionSystemsService {
     return this.toResponseDto(partitionDraft, partitionCurrentUser.partitionUserId);
   }
 
-  // Создание черновика с фото и видео: файлы в MinIO, ключи в БД.
-  // Статус, создатель и дата создания вычисляются здесь, не приходят с клиента
+  // Углы, которые прислал асинхронный сервис. В базу он сам не пишет:
+  // ключ сверяется здесь, при несовпадении — 401.
+  async applyPartitionOrientation(
+    partitionSystemId: number,
+    orientationDto: ApplyPartitionOrientationDto,
+  ): Promise<PartitionSystemResponseDto> {
+    const partitionAsyncToken = this.configService.get<string>('PARTITION_ASYNC_TOKEN') ?? 'soundrw8';
+    if (orientationDto.partitionAsyncToken !== partitionAsyncToken) {
+      throw new UnauthorizedException();
+    }
+
+    const partitionSystem = await this.partitionSystemsRepository.findPublishedById(partitionSystemId);
+    if (!partitionSystem) {
+      throw new NotFoundException();
+    }
+
+    const turnedPartitionSystem = await this.partitionSystemsRepository.update(partitionSystemId, {
+      partitionYawDeg: orientationDto.partitionYawDeg,
+      partitionPitchDeg: orientationDto.partitionPitchDeg,
+    });
+    return this.toResponseDto(turnedPartitionSystem, null);
+  }
+
+  // Создание черновика с фото и 3D-моделью: файлы в MinIO, ключи в БД.
+  // Статус, создатель, дата и начальные углы модели вычисляются здесь, не приходят с клиента
   async createDraft(
     createDto: CreatePartitionSystemDto,
     files: PartitionMediaFiles,
@@ -115,14 +149,14 @@ export class PartitionSystemsService {
       throw new NotFoundException();
     }
 
-    // Оба файла обязательны и должны быть нужного типа
+    // Фото и модель обязательны и должны быть нужного типа
     const partitionPhoto = files?.partitionPhoto?.[0];
-    const partitionVideo = files?.partitionVideo?.[0];
+    const partitionModel = files?.partitionModel?.[0];
     if (
       !partitionPhoto ||
-      !partitionVideo ||
+      !partitionModel ||
       !this.partitionMinioService.isAllowedPartitionMedia(partitionPhoto, 'photo') ||
-      !this.partitionMinioService.isAllowedPartitionMedia(partitionVideo, 'video')
+      !this.partitionMinioService.isAllowedPartitionMedia(partitionModel, 'model')
     ) {
       throw new BadRequestException();
     }
@@ -132,14 +166,16 @@ export class PartitionSystemsService {
     try {
       const partitionPhotoKey = await this.partitionMinioService.uploadPartitionMedia(partitionPhoto, 'photo');
       uploadedKeys.push(partitionPhotoKey);
-      const partitionVideoKey = await this.partitionMinioService.uploadPartitionMedia(partitionVideo, 'video');
-      uploadedKeys.push(partitionVideoKey);
+      const partitionModelKey = await this.partitionMinioService.uploadPartitionMedia(partitionModel, 'model');
+      uploadedKeys.push(partitionModelKey);
 
       const partitionDraft = await this.partitionSystemsRepository.create({
         partitionName: createDto.partitionName,
         partitionStatus: 'draft',
         partitionPhotoKey,
-        partitionVideoKey,
+        partitionModelKey,
+        partitionYawDeg: randomInt(0, 360),
+        partitionPitchDeg: randomInt(-45, 46),
         partitionCreatedAt: new Date(),
         partitionCreatorId: partitionCurrentUser.partitionUserId,
       });
@@ -248,6 +284,28 @@ export class PartitionSystemsService {
     return partitionSystemDto;
   }
 
+  // Не ждём ответ: сервис считает 5–10 секунд и сам присылает новые углы.
+  private requestPartitionOrientation(partitionSystem: PartitionSystemEntity): void {
+    const url = this.configService.get<string>('PARTITION_ORIENTATION_URL')
+      ?? 'http://localhost:8000/api/partition-orientation';
+    const partitionAsyncToken = this.configService.get<string>('PARTITION_ASYNC_TOKEN') ?? 'soundrw8';
+
+    void fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        partitionSystemId: partitionSystem.partitionSystemId,
+        partitionYawDeg: partitionSystem.partitionYawDeg,
+        partitionPitchDeg: partitionSystem.partitionPitchDeg,
+        partitionThicknessMm: partitionSystem.partitionThicknessMm ?? 0,
+        soundIndexRw: partitionSystem.soundIndexRw ?? 0,
+        partitionAsyncToken,
+      }),
+    }).catch((error: unknown) => {
+      this.logger.warn(`Не удалось запросить поворот модели: ${(error as Error).message}`);
+    });
+  }
+
   // Сущности → единый DTO: лайки двумя запросами на весь набор,
   // подписанные ссылки MinIO вместо ключей, признаки 0/1 для текущего пользователя
   private async toResponseDtos(
@@ -267,9 +325,10 @@ export class PartitionSystemsService {
 
     return Promise.all(
       partitionSystems.map(async (partitionSystem) => {
-        const [partitionPhotoUrl, partitionVideoUrl] = await Promise.all([
+        const [partitionPhotoUrl, partitionVideoUrl, partitionModelUrl] = await Promise.all([
           this.partitionMinioService.getSignedUrl(partitionSystem.partitionPhotoKey),
           this.partitionMinioService.getSignedUrl(partitionSystem.partitionVideoKey),
+          this.partitionMinioService.getSignedUrl(partitionSystem.partitionModelKey),
         ]);
 
         return new PartitionSystemResponseDto({
@@ -280,6 +339,9 @@ export class PartitionSystemsService {
           soundIndexRw: partitionSystem.soundIndexRw,
           partitionPhotoUrl,
           partitionVideoUrl,
+          partitionModelUrl,
+          partitionYawDeg: partitionSystem.partitionYawDeg,
+          partitionPitchDeg: partitionSystem.partitionPitchDeg,
           partitionLikesCount: partitionLikesCounts.get(partitionSystem.partitionSystemId) ?? 0,
           partitionIsLiked: partitionLikedIds.has(partitionSystem.partitionSystemId) ? 1 : 0,
           partitionIsMine: partitionSystem.partitionCreatorId === partitionUserId ? 1 : 0,

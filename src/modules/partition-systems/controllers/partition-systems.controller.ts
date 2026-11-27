@@ -38,6 +38,7 @@ import { PartitionSystemResponseDto } from '../dto/partition-system-response.dto
 import { CreatePartitionSystemDto } from '../dto/create-partition-system.dto';
 import { PublishPartitionSystemDto } from '../dto/publish-partition-system.dto';
 import { PartitionLikeDto } from '../dto/partition-like.dto';
+import { ApplyPartitionOrientationDto } from '../dto/apply-partition-orientation.dto';
 import { PartitionAttributeResponseDto } from '../dto/partition-attribute-response.dto';
 
 // Чтение (список, лента) доступно гостю — PartitionOptionalSessionGuard.
@@ -111,7 +112,7 @@ export class PartitionSystemsController {
   }
 
   // POST /api/partitions/draft — создание черновика, form-data:
-  // partitionName (текст), partitionPhoto и partitionVideo (файлы).
+  // partitionName (текст), partitionPhoto и partitionModel (файлы).
   // Создатель подставляется из сессии автоматически
   @Post('draft')
   @UseGuards(PartitionSessionGuard)
@@ -119,11 +120,11 @@ export class PartitionSystemsController {
     FileFieldsInterceptor(
       [
         { name: 'partitionPhoto', maxCount: 1 },
-        { name: 'partitionVideo', maxCount: 1 },
+        { name: 'partitionModel', maxCount: 1 },
       ],
       {
         storage: memoryStorage(),
-        limits: { fileSize: 50 * 1024 * 1024 }, // до 50 МБ на файл (короткое видео)
+        limits: { fileSize: 50 * 1024 * 1024 },
       },
     ),
   )
@@ -132,17 +133,17 @@ export class PartitionSystemsController {
   @ApiBody({
     schema: {
       type: 'object',
-      required: ['partitionName', 'partitionPhoto', 'partitionVideo'],
+      required: ['partitionName', 'partitionPhoto', 'partitionModel'],
       properties: {
         partitionName: { type: 'string', example: 'Газобетон D600, 200 мм' },
         partitionPhoto: { type: 'string', format: 'binary', description: 'Фото конструкции' },
-        partitionVideo: { type: 'string', format: 'binary', description: 'Видео конструкции' },
+        partitionModel: { type: 'string', format: 'binary', description: '3D-модель конструкции, glb или gltf' },
       },
     },
   })
-  @ApiOperation({ summary: 'Создание черновика с фото и видео; создатель берётся из сессии (только создатель)' })
+  @ApiOperation({ summary: 'Создание черновика с фото и 3D-моделью; создатель берётся из сессии (только создатель)' })
   @ApiResponse({ status: 201, description: 'Черновик создан', type: PartitionSystemResponseDto })
-  @ApiResponse({ status: 400, description: 'Нет названия, фото или видео, неверный формат' })
+  @ApiResponse({ status: 400, description: 'Нет названия, фото или модели, неверный формат' })
   @ApiResponse({ status: 401, description: 'Гость: нет сессии' })
   @ApiResponse({ status: 404, description: 'Черновик уже есть' })
   async createPartitionDraft(
@@ -183,6 +184,21 @@ export class PartitionSystemsController {
     @PartitionSessionUser() partitionCurrentUser: PartitionCurrentUser,
   ): Promise<void> {
     await this.partitionSystemsService.removePartitionSystem(partitionSystemId, partitionCurrentUser);
+  }
+
+  // PUT /api/partitions/:partitionSystemId/orientation — углы от асинхронного сервиса
+  @Put(':partitionSystemId/orientation')
+  @ApiOperation({ summary: 'Записать углы модели. Вызывает асинхронный сервис, нужен ключ' })
+  @ApiParam({ name: 'partitionSystemId', type: Number, example: 1 })
+  @ApiResponse({ status: 200, description: 'Конструкция с новыми углами', type: PartitionSystemResponseDto })
+  @ApiResponse({ status: 400, description: 'Неверный формат углов' })
+  @ApiResponse({ status: 401, description: 'Ключ не совпал' })
+  @ApiResponse({ status: 404, description: 'Опубликованная конструкция не найдена' })
+  async applyPartitionOrientation(
+    @Param('partitionSystemId', ParseIntPipe) partitionSystemId: number,
+    @Body() orientationDto: ApplyPartitionOrientationDto,
+  ): Promise<PartitionSystemResponseDto> {
+    return this.partitionSystemsService.applyPartitionOrientation(partitionSystemId, orientationDto);
   }
 
   // POST /api/partitions/:partitionSystemId/like — лайк 1 / снятие 0

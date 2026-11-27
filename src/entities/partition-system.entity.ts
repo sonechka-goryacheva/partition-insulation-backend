@@ -42,8 +42,20 @@ export class PartitionSystemEntity {
   @Column({ name: 'partition_photo_key', type: 'varchar', length: 255 })
   partitionPhotoKey: string;
 
-  @Column({ name: 'partition_video_key', type: 'varchar', length: 255 })
-  partitionVideoKey: string;
+  @Column({ name: 'partition_video_key', type: 'varchar', length: 255, nullable: true, default: null })
+  partitionVideoKey: string | null;
+
+  // Файл 3D-модели перегородки (glb/gltf) в MinIO. У старых конструкций может не быть.
+  @Column({ name: 'partition_model_key', type: 'varchar', length: 255, nullable: true, default: null })
+  partitionModelKey: string | null;
+
+  // Углы поворота модели на ленте. При создании черновика задаются случайно,
+  // дальше их меняет асинхронный сервис.
+  @Column({ name: 'partition_yaw_deg', type: 'integer', default: 0 })
+  partitionYawDeg: number;
+
+  @Column({ name: 'partition_pitch_deg', type: 'integer', default: 0 })
+  partitionPitchDeg: number;
 
   // Толщина перегородки, мм (заполняется при публикации)
   @Column({ name: 'partition_thickness_mm', type: 'integer', nullable: true, default: null })

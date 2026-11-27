@@ -25,6 +25,15 @@ export class PartitionSystemResponseDto {
   @ApiProperty({ type: String, nullable: true, description: 'Подписанная ссылка MinIO на видео (7 дней)' })
   partitionVideoUrl: string | null;
 
+  @ApiProperty({ type: String, nullable: true, description: 'Подписанная ссылка MinIO на 3D-модель (7 дней); null, если модель не загружали' })
+  partitionModelUrl: string | null;
+
+  @ApiProperty({ example: 40, description: 'Поворот модели вокруг вертикали, градусы' })
+  partitionYawDeg: number;
+
+  @ApiProperty({ example: -10, description: 'Наклон модели, градусы' })
+  partitionPitchDeg: number;
+
   @ApiProperty({ example: 3 })
   partitionLikesCount: number;
 

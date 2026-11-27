@@ -4,7 +4,7 @@ import { randomUUID } from 'crypto';
 import * as Minio from 'minio';
 
 // Вид медиафайла конструкции перегородки
-export type PartitionMediaKind = 'photo' | 'video';
+export type PartitionMediaKind = 'photo' | 'video' | 'model';
 
 // Допустимые типы файлов и расширения латиницей для имени объекта
 const PARTITION_MEDIA_EXTENSIONS: Record<PartitionMediaKind, Record<string, string>> = {
@@ -17,6 +17,10 @@ const PARTITION_MEDIA_EXTENSIONS: Record<PartitionMediaKind, Record<string, stri
     'video/mp4': 'mp4',
     'video/webm': 'webm',
     'video/quicktime': 'mov',
+  },
+  model: {
+    'model/gltf-binary': 'glb',
+    'model/gltf+json': 'gltf',
   },
 };
 
@@ -59,20 +63,30 @@ export class PartitionMinioService implements OnModuleInit {
 
   // Подходит ли файл по типу (фото — изображение, видео — видеоролик)
   isAllowedPartitionMedia(file: Express.Multer.File, kind: PartitionMediaKind): boolean {
+    if (kind === 'model') {
+      const name = file.originalname.toLowerCase();
+      return name.endsWith('.glb') || name.endsWith('.gltf');
+    }
     return file.mimetype in PARTITION_MEDIA_EXTENSIONS[kind];
   }
 
   // Загрузка файла под сгенерированным латинским именем; возвращает ключ для БД
   async uploadPartitionMedia(file: Express.Multer.File, kind: PartitionMediaKind): Promise<string> {
-    const extension = PARTITION_MEDIA_EXTENSIONS[kind][file.mimetype];
+    const extension = kind === 'model'
+      ? (file.originalname.toLowerCase().endsWith('.gltf') ? 'gltf' : 'glb')
+      : PARTITION_MEDIA_EXTENSIONS[kind][file.mimetype];
     const partitionMediaKey = `partition-${kind}-${randomUUID()}.${extension}`;
+
+    const contentType = kind === 'model' && !(file.mimetype in PARTITION_MEDIA_EXTENSIONS.model)
+      ? (extension === 'gltf' ? 'model/gltf+json' : 'model/gltf-binary')
+      : file.mimetype;
 
     await this.minioClient.putObject(
       this.bucketName,
       partitionMediaKey,
       file.buffer,
       file.size,
-      { 'Content-Type': file.mimetype },
+      { 'Content-Type': contentType },
     );
 
     return partitionMediaKey;
