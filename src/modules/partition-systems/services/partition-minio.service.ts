@@ -31,21 +31,33 @@ const PARTITION_SIGNED_URL_TTL_SECONDS = 7 * 24 * 60 * 60;
 export class PartitionMinioService implements OnModuleInit {
   private readonly logger = new Logger(PartitionMinioService.name);
   private readonly minioClient: Minio.Client;
+  private readonly presignClient: Minio.Client;
   private readonly bucketName: string;
 
   constructor(private readonly configService: ConfigService) {
     this.bucketName = this.configService.get<string>('MINIO_BUCKET')!;
+    const port = Number(this.configService.get<string>('MINIO_PORT'));
+    const accessKey = this.configService.get<string>('MINIO_ACCESS_KEY')!;
+    const secretKey = this.configService.get<string>('MINIO_SECRET_KEY')!;
+    // Регион задан явно: подписанные ссылки строятся без лишнего запроса к MinIO
+    const region = 'us-east-1';
 
     this.minioClient = new Minio.Client({
       endPoint: this.configService.get<string>('MINIO_ENDPOINT')!,
       // Из .env приходит строка, клиенту MinIO нужно число
-      port: Number(this.configService.get<string>('MINIO_PORT')),
+      port,
       useSSL: this.configService.get<string>('MINIO_USE_SSL') === 'true',
-      accessKey: this.configService.get<string>('MINIO_ACCESS_KEY')!,
-      secretKey: this.configService.get<string>('MINIO_SECRET_KEY')!,
-      // Регион задан явно: подписанные ссылки строятся без лишнего запроса к MinIO
-      region: 'us-east-1',
+      accessKey,
+      secretKey,
+      region,
     });
+
+    // PARTITION_LAN_HOST — адрес этой машины в локальной сети.
+    // Подпись ссылки включает Host, поэтому гостевое приложение открывает фото по тому же адресу.
+    const lanHost = this.configService.get<string>('PARTITION_LAN_HOST');
+    this.presignClient = lanHost
+      ? new Minio.Client({ endPoint: lanHost, port, useSSL: false, accessKey, secretKey, region })
+      : this.minioClient;
   }
 
   // Бакет создаётся при старте приложения, если его ещё нет
@@ -99,7 +111,7 @@ export class PartitionMinioService implements OnModuleInit {
     }
 
     try {
-      return await this.minioClient.presignedGetObject(
+      return await this.presignClient.presignedGetObject(
         this.bucketName,
         partitionMediaKey,
         PARTITION_SIGNED_URL_TTL_SECONDS,
